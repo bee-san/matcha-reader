@@ -21,6 +21,9 @@ constexpr fui::ActionId SELECT = 1;
 // inset so the cover columns land on the header chrome's inset line.
 constexpr int16_t COVER_CELL_INSET = 6;
 constexpr int COVER_ROW_EXTRA_HEIGHT = 8;
+// The slot height from the last Home visit, so the first draw of the next one
+// already has the cover paths instead of drawing twice.
+int rememberedThumbHeight = 0;
 }  // namespace
 
 CoverGridHomeUi::CoverGridHomeUi(GfxRenderer& renderer)
@@ -34,12 +37,13 @@ void CoverGridHomeUi::begin(const std::vector<RecentBook>& recent, bool opds, bo
   resetUi();
   app.on(SELECT, &CoverGridHomeUi::onAction, this);
   app.setScreen(&CoverGridHomeUi::screenFn, this);
+  thumbHeight = rememberedThumbHeight;
   refreshCoverPaths();
   // One small read per visible book so every cover can carry its badge, the same bounded cost
   // the Library grid pays for its own page (<= MAX_BOOKS entries).
   bookProgress.fill(-1);
   for (size_t i = 0; i < books->size() && i < bookProgress.size(); ++i) {
-    bookProgress[i] = loadBookProgress((*books)[i].path);
+    bookProgress[i] = loadBadgeProgress((*books)[i].path);
   }
   progress = hasContinueReading && !books->empty() ? bookProgress[0] : -1;
   if (progress >= 0) snprintf(progressText, sizeof(progressText), "%d%%", progress);
@@ -62,7 +66,7 @@ void CoverGridHomeUi::refreshCoverPath(size_t index) {
 void CoverGridHomeUi::refreshProgress(const size_t index) {
   if (!books || index >= books->size() || index >= bookProgress.size()) return;
   invalidateFrame();
-  bookProgress[index] = loadBookProgress((*books)[index].path);
+  bookProgress[index] = loadBadgeProgress((*books)[index].path);
   // The featured card shows the same number as a percentage under the title.
   if (index == 0 && hasContinueReading) {
     progress = bookProgress[0];
@@ -82,6 +86,7 @@ void CoverGridHomeUi::noteThumbHeight(int slotHeight) {
   const int height = std::max(1, slotHeight);
   if (thumbHeight != height) {
     thumbHeight = height;
+    rememberedThumbHeight = height;
     thumbHeightChanged = true;
     refreshCoverPaths();
   }
@@ -367,7 +372,7 @@ void CoverGridHomeUi::drawTabs() {
   // Home is the tab we are in. A button board's cursor lands in the band as selected >= books,
   // and that slot gets the focus wash; on touch boards selected never leaves the covers.
   const int focused = selected - static_cast<int>(books->size());
-  HomeTabBar::draw(renderer, HomeTab::Home, focused >= 0 && focused < HomeTabBar::COUNT ? focused : -1);
+  HomeTabBar::draw(renderer, HomeTab::Home, focused >= 0 && focused < HomeTabBar::count() ? focused : -1);
 }
 
 bool CoverGridHomeUi::paintFramedCover(fui::DrawTarget& target, fui::Rect rect, size_t index) {
