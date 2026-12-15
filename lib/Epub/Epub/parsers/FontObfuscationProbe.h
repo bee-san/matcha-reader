@@ -54,7 +54,7 @@ class FontObfuscationProbe : public XmlProbe {
  public:
   struct Entry {
     std::string path;  // zip path, relative to the container root
-    fontobfuscation::Scheme scheme;
+    fontobfuscation::Scheme scheme = fontobfuscation::Scheme::None;
   };
   static constexpr size_t MAX_ENTRIES = 16;
 
