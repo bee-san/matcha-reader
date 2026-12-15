@@ -21,6 +21,8 @@ BookFonts bookFonts;
 #include <ZipFile.h>
 #include <esp_heap_caps.h>
 
+#include <algorithm>
+#include <numeric>
 #include <string>
 #include <vector>
 
@@ -32,9 +34,9 @@ constexpr size_t PSRAM_HEADROOM = 512 * 1024;
 
 uint32_t fnv(uint32_t h, const uint32_t v) { return (h ^ v) * 16777619u; }
 
-uint32_t fnvString(uint32_t h, const std::string& s) {
-  for (const char c : s) h = fnv(h, static_cast<uint8_t>(c));
-  return h;
+uint32_t fnvString(const uint32_t h, const std::string& s) {
+  return std::accumulate(s.begin(), s.end(), h,
+                         [](const uint32_t acc, const char c) { return fnv(acc, static_cast<uint8_t>(c)); });
 }
 
 // Writes a zip entry straight into a PSRAM buffer reserved to its inflated size.
@@ -57,10 +59,10 @@ struct Obfuscation {
   std::string identifier;
 
   fontobfuscation::Scheme schemeFor(const std::string& path) const {
-    for (const auto& e : entries) {
-      if (FsHelpers::normalisePath(e.path) == path) return e.scheme;
-    }
-    return fontobfuscation::Scheme::None;
+    const auto it = std::find_if(entries.begin(), entries.end(), [&path](const FontObfuscationProbe::Entry& e) {
+      return FsHelpers::normalisePath(e.path) == path;
+    });
+    return it != entries.end() ? it->scheme : fontobfuscation::Scheme::None;
   }
 };
 
